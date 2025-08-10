@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memory Capsule Time Vault</title>
+    <meta name="description" content="Store your precious memories in cosmic capsules and unlock them when the time is right">
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+</head>
+<body>
+    <!-- Background -->
+    <video autoplay muted loop playsinline id="bgVideo" class="background-video">
+        <source src="your-video.mp4" type="video/mp4">
+        Your browser does not support the video tag.
+    </video>
+    <div class="cosmic-overlay"></div>
+
+    <!-- Main Container -->
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-content">
+                <i class="fas fa-star floating" style="animation-delay: 0s;"></i>
+                <h1 class="main-title">Memory Capsule Time Vault</h1>
+                <i class="fas fa-star floating" style="animation-delay: 1s;"></i>
+            </div>
+            <p class="subtitle">Store your precious memories in cosmic capsules and unlock them when the time is right</p>
+            
+            <!-- Create Button -->
+            <button id="createBtn" class="create-btn cosmic-glow">
+                <i class="fas fa-plus"></i>
+                Create Memory Capsule
+            </button>
+        </header>
+
+        <!-- Capsules Grid -->
+        <main class="main-content">
+            <div id="capsulesGrid" class="capsules-grid">
+                <!-- Empty State -->
+                <div id="emptyState" class="empty-state glass-card">
+                    <i class="fas fa-clock empty-icon"></i>
+                    <h3>No Memory Capsules Yet</h3>
+                    <p>Create your first memory capsule to begin your cosmic journey through time!</p>
+                    <button class="create-first-btn glass-button">
+                        <i class="fas fa-plus"></i>
+                        Create Your First Capsule
+                    </button>
+                </div>
+            </div>
+            <!-- Archived Capsules -->
+            <section id="archiveSection" class="main-content">
+                <h2 style="margin-bottom:1rem;">📦 Unlocked Capsules</h2>
+                <div id="archiveGrid" class="capsules-grid">
+                    <p id="archiveEmptyState" class="empty-state glass-card">
+                        No unlocked capsules yet.
+                    </p>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Create Capsule Modal -->
+    <div id="createModal" class="modal">
+        <div class="modal-content glass-card">
+            <div class="modal-header">
+                <div class="modal-title-group">
+                    <i class="fas fa-sparkles"></i>
+                    <h2>Create Memory Capsule</h2>
+                </div>
+                <button id="closeModal" class="close-btn">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <form id="createForm" class="create-form">
+                <!-- Title -->
+                <div class="form-group">
+                    <label for="capsuleTitle">Capsule Title *</label>
+                    <input type="text" id="capsuleTitle" class="form-input" placeholder="Give your memory a special name..." required>
+                </div>
+
+                <!-- Description -->
+                <div class="form-group">
+                    <label for="capsuleDescription">Memory Description *</label>
+                    <textarea id="capsuleDescription" class="form-textarea" placeholder="What memory would you like to preserve? Share your thoughts, feelings, or experiences..." required></textarea>
+                </div>
+
+                <!-- Unlock Date -->
+                <div class="form-group">
+                    <label for="unlockDate">
+                        <i class="fas fa-calendar"></i>
+                        Unlock Date & Time *
+                    </label>
+                    <input type="datetime-local" id="unlockDate" class="form-input" required>
+                    <small>Choose when you want to unlock this memory capsule</small>
+                </div>
+
+                <!-- Image (URL or File) -->
+                <div class="form-group">
+                    <label for="imageInput">
+                        <i class="fas fa-image"></i>
+                        Image (Upload)
+                    </label>
+                    <input type="file" id="imageFileInput" class="form-input" accept="image/*" multiple style="margin-top: 0.5rem;">
+                    <small>Choose a file</small>
+                </div>
+
+                <!-- Image Preview -->
+                <div id="imagePreview" class="image-preview hidden">
+                    <p>Image Preview:</p>
+                    <div id="previewImgContainer" style="display: flex; gap: 0.5rem; flex-wrap: wrap;"></div>
+                    <span id="imageError" class="image-error"></span>
+                </div>
+
+                <!-- Form Actions -->
+                <div class="form-actions">
+                    <button type="button" class="cancel-btn glass-button">Cancel</button>
+                    <button type="submit" class="submit-btn glass-button cosmic-glow">
+                        <i class="fas fa-sparkles"></i>
+                        Create Capsule
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast">
+        <div class="toast-content">
+            <div class="toast-icon">
+                <i class="fas fa-rocket"></i>
+            </div>
+            <div class="toast-text">
+                <div class="toast-title"></div>
+                <div class="toast-description"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="deleteConfirmModal" class="modal">
+        <div class="modal-content glass-card">
+            <div class="modal-header">
+                <h3>Confirm Deletion</h3>
+                <button id="closeDeleteModal" class="close-btn">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <p id="deleteConfirmText">Are you sure you want to delete this capsule?</p>
+            <div class="form-actions">
+                <button id="cancelDeleteBtn" class="glass-button">Cancel</button>
+                <button id="confirmDeleteBtn" class="glass-button" style="color: hsl(0, 84%, 60%);">
+                    <i class="fas fa-trash"></i> Delete
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Memory Capsule Time Vault - JavaScript Implementation
+        class MemoryCapsule {
+            constructor(title, description, unlockDate, imageUrls = []) {
+                this.id = Date.now().toString();
+                this.title = title;
+                this.description = description;
+                this.unlockDate = new Date(unlockDate);
+                this.imageUrls = imageUrls; // array now
+                this.isUnlocked = false;
+                this.archived = false;
+                this.createdAt = new Date();
+            }
+        }
+
+        class MemoryVault {
+            constructor() {
+                this.capsules = [];
+                this.init();
+            }
+
+            init() {
+                this.loadFromStorage();
+                this.bindEvents();
+                this.startCountdownUpdates();
+                this.checkUnlockedCapsules();
+                this.render();
+            }
+
+            // Event Binding
+            bindEvents() {
+                // Create button
+                document.getElementById('createBtn').addEventListener('click', () => this.openModal());
+                document.querySelector('.create-first-btn').addEventListener('click', () => this.openModal());
+                
+                // Modal events
+                document.getElementById('closeModal').addEventListener('click', () => this.closeModal());
+                document.querySelector('.cancel-btn').addEventListener('click', () => this.closeModal());
+                
+                // Form submission
+                document.getElementById('createForm').addEventListener('submit', (e) => this.handleFormSubmit(e));
+                
+                // Handle File preview
+                document.getElementById('imageFileInput').addEventListener('change', (e) => {
+                    const files = Array.from(e.target.files);
+                    if (files.length) {
+                        this.updateImagePreviewMultiple(files);
+                    }
+                });
+
+            
+                // Close modal on outside click
+                document.getElementById('createModal').addEventListener('click', (e) => {
+                    if (e.target.id === 'createModal') {
+                        this.closeModal();
+                    }
+                });
+            }
+
+            // Storage Management
+            saveToStorage() {
+                localStorage.setItem('memoryCapsules', JSON.stringify(this.capsules));
+            }
+
+            loadFromStorage() {
+                const saved = localStorage.getItem('memoryCapsules');
+                if (saved) {
+                    this.capsules = JSON.parse(saved).map(data => {
+                        const capsule = new MemoryCapsule(
+                            data.title,
+                            data.description,
+                            data.unlockDate,
+                            data.imageUrls || [] // restore array
+                        );
+                        capsule.id = data.id;
+                        capsule.isUnlocked = data.isUnlocked;
+                        capsule.archived = data.archived || false;
+                        capsule.createdAt = new Date(data.createdAt);
+                        return capsule;
+                    });
+                }
+            }
+
+            // Modal Management
+            openModal() {
+                document.getElementById('createModal').classList.add('open');
+                this.setMinDateTime();
+            }
+
+            closeModal() {
+                document.getElementById('createModal').classList.remove('open');
+                this.resetForm();
+            }
+
+            resetForm() {
+                document.getElementById('createForm').reset();
+                document.getElementById('imagePreview').classList.add('hidden');
+                document.getElementById('imageError').textContent = '';
+            }
+
+            setMinDateTime() {
+                const now = new Date();
+                now.setMinutes(now.getMinutes() + 1);
+                const minDateTime = now.toISOString().slice(0, 16);
+                document.getElementById('unlockDate').min = minDateTime;
+            }
+
+            // Form Handling
+            handleFormSubmit(e) {
+                e.preventDefault();
+                
+                const title = document.getElementById('capsuleTitle').value.trim();
+                const description = document.getElementById('capsuleDescription').value.trim();
+                const unlockDate = document.getElementById('unlockDate').value;
+                const fileInput = document.getElementById('imageFileInput');
+
+                if (!title || !description || !unlockDate) {
+                    return;
+                }
+
+                const selectedDate = new Date(unlockDate);
+                const now = new Date();
+
+                if (selectedDate <= now) {
+                    this.showToast('Invalid Date', 'Please select a future date for your memory capsule!');
+                    return;
+                }
+
+                if (fileInput.files && fileInput.files.length > 0) {
+                    const files = Array.from(fileInput.files);
+                    const fileReaders = [];
+                    files.forEach(file => {
+                        const reader = new FileReader();
+                        fileReaders.push(new Promise(resolve => {
+                            reader.onload = e => resolve(e.target.result);
+                            reader.readAsDataURL(file);
+                        }));
+                    });
+                    Promise.all(fileReaders).then(images => {
+                        this.createCapsule(title, description, unlockDate, images);
+                    });
+                } else {
+                    this.createCapsule(title, description, unlockDate, []);
+                }
+            }
+
+            updateImagePreviewMultiple(files) {
+                const preview = document.getElementById('imagePreview');
+                const container = document.getElementById('previewImgContainer');
+                const error = document.getElementById('imageError');
+                
+                container.innerHTML = ''; // clear old previews
+                error.textContent = '';
+
+                files.forEach(file => {
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        const img = document.createElement('img');
+                        img.src = event.target.result;
+                        img.style.width = '100px';
+                        img.style.height = '100px';
+                        img.style.objectFit = 'cover';
+                        img.style.borderRadius = '6px';
+                        container.appendChild(img);
+                    };
+                    reader.readAsDataURL(file);
+                });
+
+                preview.classList.remove('hidden');
+            }
+
+
+            // Capsule Management
+            createCapsule(title, description, unlockDate, imageUrls) {
+                const capsule = new MemoryCapsule(title, description, unlockDate, imageUrls);
+                this.capsules.push(capsule);
+                this.saveToStorage();
+                this.render();
+                this.closeModal();
+                this.showToast(
+                    'Memory Capsule Created! 🚀',
+                    'Your memories are now safely stored in the cosmic vault!',
+                    'Add to Calendar',
+                    () => this.openGoogleCalendar(capsule)
+                );
+            }
+
+            deleteCapsule(id) {
+                const capsule = this.capsules.find(c => c.id === id);
+                if (!capsule) return;
+
+                // Show custom delete confirmation popup
+                const modal = document.getElementById('deleteConfirmModal');
+                const confirmText = document.getElementById('deleteConfirmText');
+                confirmText.textContent = `Are you sure you want to delete "${capsule.title}"? This action cannot be undone.`;
+                modal.classList.add('open');
+
+                // Close popup handlers
+                document.getElementById('closeDeleteModal').onclick = () => modal.classList.remove('open');
+                document.getElementById('cancelDeleteBtn').onclick = () => modal.classList.remove('open');
+
+                // Confirm delete handler
+                document.getElementById('confirmDeleteBtn').onclick = () => {
+                    this.capsules = this.capsules.filter(c => c.id !== id);
+                    this.saveToStorage();
+                    this.render();
+                    modal.classList.remove('open');
+                    this.showToast('Capsule Deleted', 'The memory has been released into the cosmos.');
+                };
+            }
+
+            // Countdown and Unlock Logic
+            startCountdownUpdates() {
+                setInterval(() => {
+                    this.updateCountdowns();
+                    this.checkUnlockedCapsules();
+                }, 1000);
+            }
+
+            updateCountdowns() {
+                document.querySelectorAll('.countdown-grid').forEach(grid => {
+                    const capsuleId = grid.dataset.capsuleId;
+                    const capsule = this.capsules.find(c => c.id === capsuleId);
+                    
+                    if (capsule && !capsule.isUnlocked) {
+                        const timeRemaining = this.calculateTimeRemaining(capsule.unlockDate);
+                        this.updateCountdownDisplay(grid, timeRemaining);
+                    }
+                });
+            }
+
+            calculateTimeRemaining(unlockDate) {
+                const now = new Date().getTime();
+                const unlockTime = unlockDate.getTime();
+                const difference = unlockTime - now;
+
+                if (difference > 0) {
+                    return {
+                        days: Math.floor(difference / (1000 * 60 * 60 * 24)),
+                        hours: Math.floor((difference % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60)),
+                        minutes: Math.floor((difference % (1000 * 60 * 60)) / (1000 * 60)),
+                        seconds: Math.floor((difference % (1000 * 60)) / 1000)
+                    };
+                }
+                
+                return { days: 0, hours: 0, minutes: 0, seconds: 0 };
+            }
+
+            updateCountdownDisplay(grid, timeRemaining) {
+                const digits = grid.querySelectorAll('.countdown-digit');
+                digits[0].textContent = timeRemaining.days;
+                digits[1].textContent = timeRemaining.hours;
+                digits[2].textContent = timeRemaining.minutes;
+                digits[3].textContent = timeRemaining.seconds;
+            }
+
+            checkUnlockedCapsules() {
+                const now = new Date();
+                let hasNewUnlocks = false;
+
+                this.capsules.forEach(capsule => {
+                    if (!capsule.isUnlocked && now >= capsule.unlockDate) {
+                        capsule.isUnlocked = true;
+                        capsule.archived = true;
+                        hasNewUnlocks = true;
+                        this.showUnlockNotification();
+                    }
+                });
+
+                if (hasNewUnlocks) {
+                    this.saveToStorage();
+                    this.render();
+                }
+            }
+
+            showUnlockNotification() {
+                const funnyMessages = [
+                    "🚀 Your future self just landed with a message!",
+                    "⏰ Time's up! Your memory capsule is ready to spill its secrets!",
+                    "🎉 Ding dong! Your past self left you a present!",
+                    "✨ A memory from the vault has escaped! Quick, catch it!",
+                    "🔮 The cosmos has aligned! Your capsule awaits...",
+                    "🎁 Surprise! Your time capsule is now unlocked and ready to party!"
+                ];
+
+                const message = funnyMessages[Math.floor(Math.random() * funnyMessages.length)];
+                
+                // Show celebration overlay
+                this.showCelebration(message);
+
+                // Fire confetti for 3 seconds
+                const duration = 3 * 1000;
+                const end = Date.now() + duration;
+
+                (function frame() {
+                    confetti({
+                        particleCount: 5,
+                        angle: 60,
+                        spread: 55,
+                        origin: { x: 0 }
+                    });
+                    confetti({
+                        particleCount: 5,
+                        angle: 120,
+                        spread: 55,
+                        origin: { x: 1 }
+                    });
+
+                    if (Date.now() < end) {
+                        requestAnimationFrame(frame);
+                    }
+                })();
+            }
+
+            attemptEarlyUnlock() {
+                const easterEggMessages = [
+                    "⏰ Patience, young time traveler! Your capsule is still cooking in the cosmic oven!",
+                    "🔒 Nice try! But time magic doesn't work that way... yet!",
+                    "🚫 The time guardians are watching! No peeking allowed!",
+                    "⚡ Your capsule has a force field! It's stronger than your curiosity!",
+                    "🎭 The capsule whispers: 'Not yet, mortal! I have trust issues!'",
+                    "🌟 The universe says: 'Good things come to those who wait... seriously!'"
+                ];
+
+                const message = easterEggMessages[Math.floor(Math.random() * easterEggMessages.length)];
+                this.showToast('Early Access Denied! 😏', message);
+            }
+
+            // Rendering
+            render() {
+                const mainGrid = document.getElementById('capsulesGrid');
+                const emptyState = document.getElementById('emptyState');
+                const archiveGrid = document.getElementById('archiveGrid');
+                const archiveEmptyState = document.getElementById('archiveEmptyState');
+
+                // Separate active & archived capsules
+                const activeCapsules = this.capsules.filter(c => !c.archived);
+                const archivedCapsules = this.capsules.filter(c => c.archived);
+
+                // --- Active Capsules ---
+                if (activeCapsules.length === 0) {
+                    emptyState.style.display = 'block';
+                    mainGrid.querySelectorAll('.capsule-card').forEach(card => card.remove());
+                } else {
+                    emptyState.style.display = 'none';
+                    this.renderCapsulesList(mainGrid, activeCapsules);
+                }
+
+                // --- Archived Capsules ---
+                if (archivedCapsules.length === 0) {
+                    archiveEmptyState.style.display = 'block';
+                    archiveGrid.querySelectorAll('.capsule-card').forEach(card => card.remove());
+                } else {
+                    archiveEmptyState.style.display = 'none';
+                    this.renderCapsulesList(archiveGrid, archivedCapsules);
+                }
+            }
+
+            // Helper to render a list into a grid
+            renderCapsulesList(container, capsulesList) {
+                container.querySelectorAll('.capsule-card').forEach(card => card.remove());
+                capsulesList.forEach(capsule => {
+                    const card = this.createCapsuleCard(capsule);
+                    container.appendChild(card);
+                });
+            }
+
+            renderCapsules() {
+                const grid = document.getElementById('capsulesGrid');
+                
+                // Remove existing capsule cards
+                grid.querySelectorAll('.capsule-card').forEach(card => card.remove());
+
+                // Add new capsule cards
+                this.capsules.forEach(capsule => {
+                    const card = this.createCapsuleCard(capsule);
+                    grid.appendChild(card);
+                });
+            }
+
+            createCapsuleCard(capsule) {
+                const card = document.createElement('div');
+                card.className = `capsule-card glass-card ${capsule.isUnlocked ? 'capsule-unlocked' : 'capsule-locked'}`;
+                card.setAttribute('data-capsule-id-card', capsule.id);
+                
+                const timeRemaining = this.calculateTimeRemaining(capsule.unlockDate);
+                const isTimeUp = timeRemaining.days === 0 && timeRemaining.hours === 0 && 
+                                timeRemaining.minutes === 0 && timeRemaining.seconds === 0;
+
+                card.innerHTML = `
+                    ${capsule.imageUrl && capsule.isUnlocked && capsule.showingContent
+                        ? `<div class="capsule-background" style="background-image: url('${capsule.imageUrl}')"></div>`
+                        : ''}
+                    <div class="capsule-content">
+                        <div class="capsule-header">
+                            <div class="capsule-title-group">
+                                <i class="fas ${capsule.isUnlocked ? 'fa-unlock pulse-glow' : 'fa-lock'}"></i>
+                                <h3 class="capsule-title">${capsule.title}</h3>
+                            </div>
+                            <button class="delete-btn" onclick="vault.deleteCapsule('${capsule.id}')">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+
+                        ${this.renderCapsuleStatus(capsule, timeRemaining, isTimeUp)}
+                        ${this.renderCapsuleContent(capsule)}
+                        ${this.renderActionButton(capsule)}
+                    </div>
+                `;
+
+                return card;
+            }
+
+            renderCapsuleStatus(capsule, timeRemaining, isTimeUp) {
+                if (!capsule.isUnlocked && !isTimeUp) {
+                    return `
+                        <div class="countdown-section">
+                            <p class="countdown-label">Unlocks in:</p>
+                            <div class="countdown-grid" data-capsule-id="${capsule.id}">
+                                <div class="countdown-item">
+                                    <span class="countdown-digit">${timeRemaining.days}</span>
+                                    <div class="countdown-unit">days</div>
+                                </div>
+                                <div class="countdown-item">
+                                    <span class="countdown-digit">${timeRemaining.hours}</span>
+                                    <div class="countdown-unit">hrs</div>
+                                </div>
+                                <div class="countdown-item">
+                                    <span class="countdown-digit">${timeRemaining.minutes}</span>
+                                    <div class="countdown-unit">min</div>
+                                </div>
+                                <div class="countdown-item">
+                                    <span class="countdown-digit">${timeRemaining.seconds}</span>
+                                    <div class="countdown-unit">sec</div>
+                                </div>
+                            </div>
+                            <p class="countdown-date">
+                                <i class="fas fa-clock"></i>
+                                ${this.formatDate(capsule.unlockDate)}
+                            </p>
+                        </div>
+                    `;
+                } else if (capsule.isUnlocked) {
+                    return '<div class="status-message">✨ Capsule Unlocked! ✨</div>';
+                } else {
+                    return '<div class="status-message pulse-glow">🎉 Ready to Open! 🎉</div>';
+                }
+            }
+
+            renderCapsuleContent(capsule) {
+                const showingContent = capsule.showingContent === true;
+
+                if (capsule.isUnlocked) {
+                    if (showingContent) {
+                        return `
+                            <div class="full-content">
+                                <p class="description-text">${capsule.description}</p>
+                                ${capsule.imageUrls && capsule.imageUrls.length ? `
+                                <div class="gallery-container">
+                                    ${capsule.imageUrls.map((url, index) => 
+                                        `<img src="${url}" alt="Memory" class="gallery-image" onclick="vault.openLightbox('${capsule.id}', ${index})">`
+                                    ).join('')}
+                                </div>
+
+                                ` : ''}
+                                <p class="content-meta">Created: ${this.formatDate(capsule.createdAt)}</p>
+                            </div>
+                        `;
+                    } else {
+                        return `
+                            <div class="capsule-description">
+                                <p class="description-text">${capsule.description}</p>
+                                ${capsule.imageUrls && capsule.imageUrls.length ? `
+                                    <div class="image-indicator">
+                                        <i class="fas fa-image"></i>
+                                        <span>${capsule.imageUrls.length} image${capsule.imageUrls.length > 1 ? 's' : ''} available</span>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        `;
+                    }
+                } else {
+                    return `
+                        <div class="capsule-description">
+                            <p class="description-text">Memory contents hidden until unlock...</p>
+                            ${capsule.imageUrls && capsule.imageUrls.length ? `
+                                <div class="image-indicator">
+                                    <i class="fas fa-image"></i>
+                                    <span>Contains ${capsule.imageUrls.length} image${capsule.imageUrls.length > 1 ? 's' : ''}</span>
+                                </div>
+                            ` : ''}
+                        </div>
+                    `;
+                }
+            }
+
+
+            renderActionButton(capsule) {
+                if (capsule.isUnlocked) {
+                    const showingContent = capsule.showingContent === true;
+                    return `
+                        <button class="action-btn glass-button" onclick="vault.toggleContent('${capsule.id}')">
+                            <i class="fas ${showingContent ? 'fa-eye-slash' : 'fa-eye'}"></i>
+                            ${showingContent ? 'Hide Contents' : 'View Contents'}
+                        </button>
+                    `;
+                } else {
+                    return `
+                        <button class="action-btn glass-button" onclick="vault.attemptEarlyUnlock()">
+                            <i class="fas fa-lock"></i>
+                            Try to Unlock
+                        </button>
+                    `;
+                }
+            }
+
+            openGoogleCalendar(capsule) {
+                const start = capsule.unlockDate.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+                const end = new Date(capsule.unlockDate.getTime() + 60 * 60 * 1000) // +1 hour
+                    .toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+                
+                const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(capsule.title)}&dates=${start}/${end}&details=${encodeURIComponent(capsule.description)}`;
+                window.open(url, "_blank");
+            }
+            
+            // Lightbox Functionality
+            openLightbox(url) {
+                const modal = document.getElementById('lightboxModal');
+                const img = document.getElementById('lightboxImage');
+                img.src = url;
+                modal.classList.add('open');
+
+                document.getElementById('closeLightbox').onclick = () => {
+                    modal.classList.remove('open');
+                };
+
+                modal.onclick = (e) => {
+                    if (e.target === modal) {
+                        modal.classList.remove('open');
+                    }
+                };
+            }
+
+            openLightbox(capsuleId, startIndex) {
+                const capsule = this.capsules.find(c => c.id === capsuleId);
+                if (!capsule) return;
+
+                this.currentLightboxIndex = startIndex;
+                this.currentLightboxCapsule = capsule;
+
+                this.showLightboxImage();
+
+                const modal = document.getElementById('lightboxModal');
+                modal.classList.add('open');
+
+                // Close
+                document.getElementById('closeLightbox').onclick = () => modal.classList.remove('open');
+                modal.onclick = (e) => {
+                    if (e.target === modal) modal.classList.remove('open');
+                };
+
+                // Navigation
+                document.getElementById('prevImage').onclick = () => {
+                    this.currentLightboxIndex = (this.currentLightboxIndex - 1 + capsule.imageUrls.length) % capsule.imageUrls.length;
+                    this.showLightboxImage();
+                };
+
+                document.getElementById('nextImage').onclick = () => {
+                    this.currentLightboxIndex = (this.currentLightboxIndex + 1) % capsule.imageUrls.length;
+                    this.showLightboxImage();
+                };
+
+            }
+
+            showLightboxImage() {
+                const img = document.getElementById('lightboxImage');
+                const desc = document.getElementById('lightboxDescription');
+
+                const capsule = this.currentLightboxCapsule;
+                img.src = capsule.imageUrls[this.currentLightboxIndex];
+                desc.textContent = capsule.description;
+                img.classList.remove('fade-in');
+                void img.offsetWidth; // re-trigger animation
+                img.src = capsule.imageUrls[this.currentLightboxIndex];
+                img.onload = () => img.classList.add('fade-in');
+            }
+
+
+            toggleContent(id) {
+                const capsule = this.capsules.find(c => c.id === id);
+                if (!capsule) return;
+
+                capsule.showingContent = !capsule.showingContent;
+                this.saveToStorage();
+                this.render();
+
+                // Scroll the card into view after render
+                setTimeout(() => {
+                    const card = document.querySelector(`[data-capsule-id-card="${id}"]`);
+                    if (card) {
+                        card.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }
+                }, 50); // slight delay to ensure card is rendered
+            }
+
+            // Utility Functions
+            formatDate(date) {
+                return date.toLocaleDateString('en-US', {
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+            }
+
+            showToast(title, description, actionLabel, actionCallback) {
+                const toast = document.getElementById('toast');
+                const titleEl = toast.querySelector('.toast-title');
+                const descEl = toast.querySelector('.toast-description');
+
+                titleEl.textContent = title;
+                descEl.textContent = description;
+
+                // Remove old action button if any
+                const oldBtn = toast.querySelector('.toast-action');
+                if (oldBtn) oldBtn.remove();
+
+                // Add action button if provided
+                if (actionLabel && actionCallback) {
+                    const btn = document.createElement('button');
+                    btn.textContent = actionLabel;
+                    btn.className = 'glass-button toast-action';
+                    btn.style.marginTop = '0.5rem';
+                    btn.onclick = () => {
+                        actionCallback();
+                        toast.classList.remove('show');
+                    };
+                    descEl.appendChild(btn);
+                }
+
+                toast.classList.add('show');
+                setTimeout(() => {
+                    toast.classList.remove('show');
+                }, 15000);
+            }
+
+            showCelebration(message) {
+                const overlay = document.getElementById('celebrationOverlay');
+                const msgEl = overlay.querySelector('.celebration-message');
+
+                msgEl.textContent = message;
+                overlay.classList.remove('hidden');
+
+                // Hide after 5 seconds
+                setTimeout(() => {
+                    overlay.classList.add('hidden');
+                }, 5000);
+            }
+        }
+
+        // Initialize the app
+        let vault;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            vault = new MemoryVault();
+        });
+
+        // Make vault globally accessible for onclick handlers
+        window.vault = vault;
+    </script>
+    <div id="celebrationOverlay" class="celebration-overlay hidden">
+        <div class="celebration-message"></div>
+    </div>
+
+    <!-- Lightbox Modal -->
+    <div id="lightboxModal" class="modal">
+        <div class="modal-content glass-card" style="max-width: 90%; max-height: 90%; padding: 0; display: flex; flex-direction: column; align-items: center; position: relative;">
+            
+            <!-- Close button -->
+            <button id="closeLightbox" class="close-btn" style="position: absolute; top: 10px; right: 10px; z-index: 10;">
+                <i class="fas fa-times"></i>
+            </button>
+
+            <!-- Left arrow -->
+            <button id="prevImage" class="close-btn" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 2rem; z-index: 10;">
+                <i class="fas fa-chevron-left"></i>
+            </button>
+
+            <!-- Right arrow -->
+            <button id="nextImage" class="close-btn" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 2rem; z-index: 10;">
+                <i class="fas fa-chevron-right"></i>
+            </button>
+
+            <!-- Image -->
+            <img id="lightboxImage" src="" alt="Full View" style="max-width: 100%; max-height: 70vh; object-fit: contain; border-radius: 0.5rem;">
+
+            <!-- Caption / Paragraph -->
+            <div id="lightboxDescription" style="padding: 1rem; text-align: center; color: hsl(0, 0%, 95%); font-size: 1rem;"></div>
+        </div>
+    </div>
+
+    <footer class="site-footer">
+        <p>Created with ❤️ by Shankar Prasad Pyke</p>
+    </footer>
+
+</body>
+</html>
